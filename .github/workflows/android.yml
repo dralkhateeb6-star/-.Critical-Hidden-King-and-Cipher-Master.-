@@ -24,22 +24,26 @@ jobs:
       APP_VERSION_NAME: 1.0.${{ github.run_number }}
       HAS_SIGNING: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: app/package-lock.json
 
       # Capacitor 9 needs JDK 21 (JDK 17 is too old for its Android Gradle Plugin).
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
           cache: gradle
 
-      - uses: android-actions/setup-android@v3
+      # The GitHub runner already has the Android SDK; just accept the licenses
+      # so Gradle can download the exact platform it needs.
+      - name: Android SDK licenses
+        working-directory: .
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
       - name: Install dependencies
         run: npm ci
@@ -58,7 +62,7 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk "../out/Critical-HiddenKing-${APP_VERSION_NAME}-debug.apk"
 
       - name: Upload debug APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: Critical-debug-apk
           path: app/out/*-debug.apk
@@ -82,7 +86,7 @@ jobs:
 
       - name: Upload release AAB (Google Play)
         if: env.HAS_SIGNING == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: Critical-release-aab
           path: app/out/*-release.aab
@@ -90,7 +94,7 @@ jobs:
 
       - name: Upload release APK
         if: env.HAS_SIGNING == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: Critical-release-apk
           path: app/out/*-release.apk
