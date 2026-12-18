@@ -1,0 +1,27 @@
+{
+  "appId": "com.athargames.critical",
+  "appName": "Critical: Hidden King",
+  "webDir": "www",
+  "backgroundColor": "#0B1430",
+  "android": {
+    "backgroundColor": "#0B1430",
+    "allowMixedContent": false,
+    "captureInput": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1200,
+      "launchAutoHide": true,
+      "launchFadeOutDuration": 300,
+      "backgroundColor": "#0B1430",
+      "androidScaleType": "CENTER_CROP",
+      "showSpinner": false
+    },
+    "SystemBars": {
+      "style": "DARK",
+      "insetsHandling": "native",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "critical-hidden-king",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Critical: Hidden King - Android app wrapper (Capacitor) around the web suite",
+  "scripts": {
+    "sync-web": "bash scripts/sync-web.sh",
+    "sync": "bash scripts/sync-web.sh && cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/splash-screen": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.0",
+    "peerjs": "1.5.4"
+  }
+}

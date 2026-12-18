@@ -1,0 +1,110 @@
+name: Android build
+
+on:
+  push:
+    branches: [main, 'claude/**']
+  workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: app
+    env:
+      APP_VERSION_CODE: ${{ github.run_number }}
+      APP_VERSION_NAME: 1.0.${{ github.run_number }}
+      HAS_SIGNING: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      # Capacitor 9 needs JDK 21 (JDK 17 is too old for its Android Gradle Plugin).
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Copy the game HTML into the app and sync Capacitor
+        run: |
+          npm run sync-web
+          npx cap sync android
+
+      - name: Build debug APK
+        working-directory: app/android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+          mkdir -p ../out
+          cp app/build/outputs/apk/debug/app-debug.apk "../out/Critical-HiddenKing-${APP_VERSION_NAME}-debug.apk"
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Critical-debug-apk
+          path: app/out/*-debug.apk
+          if-no-files-found: error
+
+      - name: Build signed release AAB and APK
+        if: env.HAS_SIGNING == 'true'
+        working-directory: app/android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/upload-keystore.jks"
+          echo "$ANDROID_KEYSTORE_BASE64" | tr -d ' \r\n' | base64 -d > "$ANDROID_KEYSTORE_FILE"
+          ./gradlew --no-daemon bundleRelease assembleRelease
+          rm -f "$ANDROID_KEYSTORE_FILE"
+          cp app/build/outputs/bundle/release/app-release.aab "../out/Critical-HiddenKing-${APP_VERSION_NAME}-release.aab"
+          cp app/build/outputs/apk/release/app-release.apk "../out/Critical-HiddenKing-${APP_VERSION_NAME}-release.apk"
+
+      - name: Upload release AAB (Google Play)
+        if: env.HAS_SIGNING == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Critical-release-aab
+          path: app/out/*-release.aab
+          if-no-files-found: error
+
+      - name: Upload release APK
+        if: env.HAS_SIGNING == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Critical-release-apk
+          path: app/out/*-release.apk
+          if-no-files-found: error
+
+      - name: Summary
+        run: |
+          {
+            echo "### Critical: Hidden King — build ${APP_VERSION_NAME}"
+            echo "- Debug APK: artifact **Critical-debug-apk**"
+            if [ "$HAS_SIGNING" = "true" ]; then
+              echo "- Release AAB (Google Play): artifact **Critical-release-aab**"
+              echo "- Release APK: artifact **Critical-release-apk**"
+            else
+              echo "- Release build skipped: the 4 signing secrets are not set yet."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
