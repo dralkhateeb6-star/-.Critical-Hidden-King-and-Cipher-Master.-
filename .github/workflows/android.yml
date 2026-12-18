@@ -23,6 +23,7 @@ jobs:
       APP_VERSION_CODE: ${{ github.run_number }}
       APP_VERSION_NAME: 1.0.${{ github.run_number }}
       HAS_SIGNING: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
+      HAS_APPETIZE: ${{ secrets.APPETIZE_API_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v5
 
@@ -67,6 +68,27 @@ jobs:
           name: Critical-debug-apk
           path: app/out/*-debug.apk
           if-no-files-found: error
+
+      # Optional: send the debug APK to Appetize (Android emulator in the browser), so the app can be
+      # tried from an iPhone. Needs the secret APPETIZE_API_TOKEN. Updates the same Appetize app each time.
+      - name: Upload debug APK to Appetize
+        if: env.HAS_APPETIZE == 'true'
+        continue-on-error: true
+        env:
+          APPETIZE_API_TOKEN: ${{ secrets.APPETIZE_API_TOKEN }}
+        run: |
+          APK=$(ls out/*-debug.apk | head -1)
+          API=https://api.appetize.io/v1/apps
+          KEY=$(curl -sS -H "X-API-KEY: $APPETIZE_API_TOKEN" "$API" | jq -r '[.data[]? | select(.note=="critical-ci-debug")][0].publicKey // empty' 2>/dev/null || true)
+          URL="$API"; [ -n "$KEY" ] && URL="$API/$KEY"
+          RES=$(curl -sS -w '\n%{http_code}' -H "X-API-KEY: $APPETIZE_API_TOKEN" \
+            -F "file=@$APK" -F "platform=android" -F "note=critical-ci-debug" "$URL")
+          CODE=$(echo "$RES" | tail -1); BODY=$(echo "$RES" | sed '$d')
+          echo "Appetize HTTP $CODE"
+          NEWKEY=$(echo "$BODY" | jq -r '.publicKey // empty' 2>/dev/null || true)
+          if [ -z "$NEWKEY" ]; then echo "$BODY" | head -c 400; echo; exit 1; fi
+          echo "Appetize link: https://appetize.io/app/$NEWKEY"
+          echo "- ▶️ Try it in the browser (Appetize): https://appetize.io/app/$NEWKEY" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build signed release AAB and APK
         if: env.HAS_SIGNING == 'true'
