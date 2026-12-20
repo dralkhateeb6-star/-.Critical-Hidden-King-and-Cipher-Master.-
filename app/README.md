@@ -12,8 +12,9 @@ The game HTML is copied byte-for-byte; nothing inside it is changed.
   game's own visible back button (never to Menu / Leave room). With nothing to go back to, a second
   press within 2 s sends the app to the background (the game state is kept).
 - Portrait lock, navy (#0B1430) window/status-bar background with light icons (SystemBars `DARK`).
-- Icon and splash: rendered from the suite's emblem (`assets/emblem.svg`) by
-  `scripts/render-brand-assets.js`, then `npx @capacitor/assets generate --android`.
+- Icon and launch screen: the owner's CRITICAL logo (`assets/`, `web-extra/img/intro.jpg`), then
+  `npx @capacitor/assets generate --android`; portrait launch images from `assets/splash-portrait.png`.
+  `sync-web.sh` adds one `<script src="app-intro.js">` tag (the in-app launch screen) to the app's copy only.
 
 CI: `.github/workflows/android.yml` builds the debug APK (artifact `Critical-debug-apk`) and, when
 the four signing secrets exist, a signed release AAB + APK. `create-keystore.yml` makes the upload
