@@ -69,6 +69,14 @@ jobs:
           path: app/out/*-debug.apk
           if-no-files-found: error
 
+      # Same APK as a plain file (no ZIP), so a phone can download and install it directly.
+      - name: Upload debug APK (direct, no ZIP)
+        uses: actions/upload-artifact@v7
+        with:
+          path: app/out/Critical-HiddenKing-${{ env.APP_VERSION_NAME }}-debug.apk
+          archive: false
+          if-no-files-found: error
+
       # Optional: send the debug APK to Appetize (Android emulator in the browser), so the app can be
       # tried from an iPhone. Needs the secret APPETIZE_API_TOKEN. Updates the same Appetize app each time.
       - name: Upload debug APK to Appetize
