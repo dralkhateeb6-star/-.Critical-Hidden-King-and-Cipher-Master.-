@@ -62,6 +62,17 @@ jobs:
           mkdir -p ../out
           cp app/build/outputs/apk/debug/app-debug.apk "../out/Critical-HiddenKing-${APP_VERSION_NAME}-debug.apk"
 
+      - name: Verify debug APK (package, signature, alignment)
+        working-directory: app/out
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          for f in *-debug.apk; do
+            ls -la "$f"
+            "$BT/aapt2" dump badging "$f" | grep -E "^(package|sdkVersion|targetSdkVersion|application-icon-640)"
+            "$BT/zipalign" -c -P 16 4 "$f" && echo "zipalign OK"
+            "$BT/apksigner" verify --print-certs "$f" | head -3
+          done
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v5
         with:
